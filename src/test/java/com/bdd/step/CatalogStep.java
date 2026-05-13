@@ -2,6 +2,7 @@ package com.bdd.step;
 
 import com.bdd.view.CatalogView;
 import com.mobile.Util;
+import io.cucumber.java.es.Y;
 import net.thucydides.core.annotations.Step;
 import org.junit.Assert;
 
@@ -86,6 +87,24 @@ public class CatalogStep {
 
         Assert.assertTrue("El contador del carrito no refleja las unidades agregadas", carritoValido);
         Util.takeScreenShoot();
+    }
+    @Y("^abro el carrito de compras para verificar los productos agregados$")
+    public void abroElCarrito() {
+        Util.logger(this.getClass()).log(Level.INFO, "Ejecutando: Abrir el carrito de compras");
+        CatalogView view = catalogSauceView();
+        view.abrirCarrito();
+        Util.takeScreenShoot();
+
+        // Automáticamente volver a la galería después de verificar el carrito
+        // para que el siguiente escenario pueda continuar
+        Util.logger(this.getClass()).log(Level.INFO, "Volviendo a la galería para preparar siguiente escenario");
+        try {
+            Thread.sleep(1000); // Dar tiempo para ver el carrito en screenshot
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        view.volverALaGaleria();
+        Util.logger(this.getClass()).log(Level.INFO, "Vuelto a la galería correctamente");
     }
 
     /**

@@ -8,10 +8,8 @@ Característica: Carrito de compras - SauceLabs Mobile App
   Antecedentes:
     Dado que estoy en la aplicación de SauceLabs
 
-
   @galeria @smoke
   Esquema del escenario: Validar que los productos cargan correctamente en la galería y se agregan al carrito
-    Dado que estoy en la aplicación de SauceLabs
     Y valido que carguen correctamente los productos en la galería
     Cuando agrego <UNIDADES> unidad(es) del producto "<PRODUCTO>" al carrito
     Entonces valido que el carrito de compra se actualice correctamente con <UNIDADES> unidad(es) de "<PRODUCTO>"
@@ -22,4 +20,4 @@ Característica: Carrito de compras - SauceLabs Mobile App
       | PRODUCTO                  | UNIDADES |
       | Sauce Labs Backpack       | 1        |
       | Sauce Labs Bolt T-Shirt   | 1        |
-      | Sauce Labs Bike Light     | 2        |
+      | Sauce Labs Fleece Jacket  | 2        |

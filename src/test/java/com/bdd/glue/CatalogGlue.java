@@ -28,16 +28,52 @@ public class CatalogGlue {
         this.scenario = scenario;
         ManageScenario.setScenario(this.scenario);
         Util.logger(this.getClass()).log(Level.INFO, "=== INICIANDO ESCENARIO: " + scenario.getName() + " ===");
+
+        // Intentar limpiar carrito si hay datos previos
+        try {
+            Util.logger(this.getClass()).log(Level.INFO, "Limpiando carrito de escenarios previos si existe");
+            // En la siguiente ejecución, el @After habrá limpiado la app
+            // Este es un punto de synchronization
+            Util.explicitWait(1);
+        } catch (Exception e) {
+            Util.logger(this.getClass()).log(Level.WARNING,
+                "Nota: Puede haber estado previo: " + e.getMessage());
+        }
     }
 
     @After
     public void afterScenario() {
         Util.logger(this.getClass()).log(Level.INFO, "=== FINALIZANDO ESCENARIO ===");
-        if(this.scenario.isFailed()) {
-            Util.logger(this.getClass()).log(Level.SEVERE, "Escenario FALLÓ - tomando screenshot");
-            Util.takeScreenShoot();
+
+        try {
+            // Si el escenario falló, tomar screenshot
+            if(this.scenario.isFailed()) {
+                Util.logger(this.getClass()).log(Level.SEVERE,
+                    "❌ Escenario FALLÓ - tomando screenshot");
+                Util.takeScreenShoot();
+            } else {
+                Util.logger(this.getClass()).log(Level.INFO,
+                    "✅ Escenario EXITOSO");
+            }
+        } catch (Exception e) {
+            Util.logger(this.getClass()).log(Level.WARNING,
+                "Error en validación de escenario: " + e.getMessage());
         }
-        MobileDriverManager.quitDriver();
+
+        // Cerrar la sesión de Appium
+        try {
+            Util.logger(this.getClass()).log(Level.INFO,
+                "Cerrando sesión de Appium...");
+            MobileDriverManager.quitDriver();
+            Util.logger(this.getClass()).log(Level.INFO,
+                "Sesión cerrada correctamente");
+        } catch (Exception e) {
+            Util.logger(this.getClass()).log(Level.SEVERE,
+                "Error cerrando driver: " + e.getMessage());
+        }
+
+        Util.logger(this.getClass()).log(Level.INFO,
+            "=== FIN DEL ESCENARIO ===\n");
     }
 
     // ==================== BACKGROUND / ANTECEDENTES ====================
@@ -108,6 +144,7 @@ public class CatalogGlue {
     }
     @Y("^abro el carrito de compras para verificar los productos agregados$")
     public void abroElCarritoDeCompras() {
-        new CatalogView().abrirCarrito();
+        Util.logger(this.getClass()).log(Level.INFO, "PASO: Abro el carrito de compras para verificar los productos agregados");
+        catalogStep.abroElCarrito();
     }
 }

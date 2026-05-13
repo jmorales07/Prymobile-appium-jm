@@ -1,12 +1,19 @@
 package com.bdd.view;
 
 import com.mobile.MobileBase;
+import com.mobile.MobileDriverManager;
 import com.mobile.Util;
 import io.appium.java_client.MobileElement;
+import io.appium.java_client.android.AndroidDriver;
+import io.appium.java_client.android.nativekey.AndroidKey;
+import io.appium.java_client.android.nativekey.KeyEvent;
 import io.appium.java_client.pagefactory.AndroidFindBy;
 import io.appium.java_client.pagefactory.iOSXCUITFindBy;
 import org.openqa.selenium.By;
+import org.openqa.selenium.NoSuchElementException;
+import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.util.logging.Level;
 
@@ -177,9 +184,9 @@ public class CatalogView extends MobileBase {
             Util.logger(this.getClass()).log(Level.INFO, "Cantidad incrementada usando botón anotado");
         } catch (Exception e) {
             // Fallback: Buscar por XPath
-            String xpathBtnIncrement = "//android.widget.Button[contains(@content-desc, 'Increase')]";
+            String accessibilityid = "Increase item quantity";
             try {
-                MobileElement btnAlternativo = getMobileElementByXPath(xpathBtnIncrement);
+                MobileElement btnAlternativo = getMobileElementByXPath(accessibilityid);
                 explicitWaiting(3000, driver -> ExpectedConditions.elementToBeClickable(btnAlternativo));
                 clickElement(btnAlternativo);
                 Util.logger(this.getClass()).log(Level.INFO, "Cantidad incrementada usando XPath fallback");
@@ -195,44 +202,93 @@ public class CatalogView extends MobileBase {
      */
     public void agregarAlCarrito() {
         Util.logger(this.getClass()).log(Level.INFO, "Agregando producto al carrito");
-        try {
-            // Intenta usar el botón anotado
+
+        // Estrategia 1: Buscar por accessibility dinámicamente
+        String[] accessibilityOptions = {
+            "Tap to add product to cart",
+            "Add To Cart",
+            "Add to cart"
+        };
+
+        boolean agregado = false;
+
+        // Primero intentar con las opciones de accessibility (más robustas)
+        for (String accessibility : accessibilityOptions) {
             try {
-                explicitWaiting(3000, driver -> ExpectedConditions.elementToBeClickable(btnAgregarCarrito));
-                clickElement(btnAgregarCarrito);
-                Util.logger(this.getClass()).log(Level.INFO, "Producto agregado al carrito (botón anotado)");
-                // Espera un poco para que se actualice el carrito
-                Thread.sleep(1000);
+                MobileElement btn = getMobileElementByAccessibility(accessibility);
+
+                // Validar que el elemento existe y es clickable
+                if (isObjectVisibleBySeconds(btn, 2)) {
+                    WebDriverWait wait = new WebDriverWait(
+                        MobileDriverManager.getDriver(),
+                        3  // segundos
+                    );
+                    wait.until(ExpectedConditions.elementToBeClickable(btn));
+                    clickElement(btn);
+
+                    Util.logger(this.getClass()).log(Level.INFO,
+                        "Producto agregado correctamente usando accessibility: " + accessibility);
+                    Thread.sleep(1500); // Esperar a que se actualice
+                    agregado = true;
+                    break;
+                }
+            } catch (StaleElementReferenceException e) {
+                Util.logger(this.getClass()).log(Level.WARNING,
+                    "Elemento stale para accessibility " + accessibility + ", reintentando");
             } catch (Exception e) {
-                // Fallback: Buscar por accessibility alternativa
-                String[] accessibilityOptions = {
-                    "Tap to add product to cart",
-                    "Add To Cart",
-                    "Add to cart"
+                Util.logger(this.getClass()).log(Level.WARNING,
+                    "Accessibility no encontrada o no clickable: " + accessibility);
+            }
+        }
+
+        // Estrategia 2: Si las opciones de accessibility fallan, intentar con XPath
+        if (!agregado) {
+            try {
+                String[] xpathOptions = {
+                    "//android.widget.Button[@content-desc='Tap to add product to cart']",
+                    "//*[@text='Add To Cart' or @text='Add to cart']",
+                    "//android.widget.Button[contains(@content-desc, 'add product')]",
+                    "//*[@resource-id='com.saucelabs.mydemoapp.android:id/addBtn']"
                 };
 
-                boolean agregado = false;
-                for (String accessibility : accessibilityOptions) {
+                for (String xpath : xpathOptions) {
                     try {
-                        MobileElement btn = getMobileElementByAccessibility(accessibility);
-                        explicitWaiting(3000, driver -> ExpectedConditions.elementToBeClickable(btn));
-                        clickElement(btn);
-                        Util.logger(this.getClass()).log(Level.INFO, "Producto agregado usando accessibility: " + accessibility);
-                        Thread.sleep(1000);
-                        agregado = true;
-                        break;
-                    } catch (Exception ex) {
-                        Util.logger(this.getClass()).log(Level.WARNING, "Accessibility no encontrada: " + accessibility);
+                        MobileElement btn = getMobileElementByXPath(xpath);
+
+                        if (isObjectVisibleBySeconds(btn, 2)) {
+                            WebDriverWait wait = new WebDriverWait(
+                                MobileDriverManager.getDriver(),
+                                3  // segundos
+                            );
+                            wait.until(ExpectedConditions.elementToBeClickable(btn));
+                            clickElement(btn);
+
+                            Util.logger(this.getClass()).log(Level.INFO,
+                                "Producto agregado correctamente usando XPath: " + xpath);
+                            Thread.sleep(1500);
+                            agregado = true;
+                            break;
+                        }
+                    } catch (StaleElementReferenceException e) {
+                        Util.logger(this.getClass()).log(Level.WARNING,
+                            "Elemento stale para XPath, reintentando");
+                    } catch (Exception e) {
+                        Util.logger(this.getClass()).log(Level.WARNING,
+                            "XPath no funcionó: " + xpath);
                     }
                 }
-
-                if (!agregado) {
-                    throw new RuntimeException("No se pudo agregar el producto al carrito");
-                }
+            } catch (Exception e) {
+                Util.logger(this.getClass()).log(Level.SEVERE,
+                    "Error en búsqueda XPath: " + e.getMessage());
             }
-        } catch (Exception e) {
-            Util.logger(this.getClass()).log(Level.SEVERE, "Error al agregar al carrito: " + e.getMessage());
-            throw new RuntimeException("No se pudo agregar el producto al carrito");
+        }
+
+        // Si todas las estrategias fallan
+        if (!agregado) {
+            Util.logger(this.getClass()).log(Level.SEVERE,
+                "No se pudo encontrar el botón 'Agregar al carrito' con ninguna estrategia");
+            Util.takeScreenShoot();
+            throw new RuntimeException("No se pudo agregar el producto al carrito - Elemento no encontrado");
         }
     }
 
@@ -306,9 +362,9 @@ public class CatalogView extends MobileBase {
             }
 
             // Fallback: Buscar por ID específico
-            String xpathById = "com.saucelabs.mydemoapp.android:id/cartTV";
+            String accesibilityid= "//android.widget.RelativeLayout[@content-desc=\"Displays number of items in your cart\"]/android.widget.ImageView";
             try {
-                MobileElement elemento = getMobileElementByXPath(xpathById);
+                MobileElement elemento = getMobileElementByXPath(accesibilityid);
                 String cantidad = getText(elemento);
                 Util.logger(this.getClass()).log(Level.INFO, "Cantidad obtenida por ID: " + cantidad);
                 return cantidad;
@@ -453,29 +509,71 @@ public class CatalogView extends MobileBase {
      */
     public void volverALaGaleria() {
         Util.logger(this.getClass()).log(Level.INFO, "Volviendo a la galería de productos");
-        try {
-            // Buscar y hacer clic en el botón de retorno (generalmente el botón atrás)
-            String xpathBackButton = "//android.widget.ImageButton[@content-desc='Back']";
-            try {
-                MobileElement backBtn = getMobileElementByXPath(xpathBackButton);
-                clickElement(backBtn);
-                Thread.sleep(800);
-                Util.logger(this.getClass()).log(Level.INFO, "Vuelto a la galería correctamente");
-                return;
-            } catch (Exception e) {
-                Util.logger(this.getClass()).log(Level.WARNING, "Botón Back no encontrado, intentando tecla de navegación");
-            }
 
-            // Fallback: Usar tecla de navegación del dispositivo
-            try {
-                getMobileElementByXPath("//android.widget.FrameLayout").sendKeys("keycode_back");
-                Thread.sleep(800);
-                Util.logger(this.getClass()).log(Level.INFO, "Vuelto usando keycode_back");
-            } catch (Exception e) {
-                Util.logger(this.getClass()).log(Level.SEVERE, "Error al volver a galería: " + e.getMessage());
+        boolean vueltoAGaleria = false;
+
+        // Estrategia 1: Buscar botón Back por content-desc
+        try {
+            String[] backButtonXpaths = {
+                "//android.widget.ImageButton[@content-desc='Back']",
+                "//android.widget.ImageButton[@content-desc='back']",
+                "//*[@content-desc='Back Navigation']"
+            };
+
+            for (String xpath : backButtonXpaths) {
+                try {
+                    MobileElement backBtn = getMobileElementByXPath(xpath);
+                    if (isObjectVisibleBySeconds(backBtn, 2)) {
+                        clickElement(backBtn);
+                        Thread.sleep(1000);
+                        Util.logger(this.getClass()).log(Level.INFO,
+                            "Vuelto a la galería usando botón Back: " + xpath);
+                        vueltoAGaleria = true;
+                        break;
+                    }
+                } catch (Exception e) {
+                    Util.logger(this.getClass()).log(Level.WARNING,
+                        "Back button no encontrado con XPath: " + xpath);
+                }
             }
         } catch (Exception e) {
-            Util.logger(this.getClass()).log(Level.SEVERE, "Error al volver a la galería: " + e.getMessage());
+            Util.logger(this.getClass()).log(Level.WARNING,
+                "Error buscando botón Back: " + e.getMessage());
+        }
+
+        // Estrategia 2: Si el botón Back no funciona, usar keycode_back del dispositivo
+        if (!vueltoAGaleria) {
+            try {
+                Util.logger(this.getClass()).log(Level.INFO,
+                    "Botón Back no disponible, intentando keycode_back");
+
+                // Usar driver para presionar tecla atrás
+                try {
+                    ((AndroidDriver<?>) MobileDriverManager.getDriver()).pressKey(
+                        new KeyEvent(AndroidKey.BACK)
+                    );
+                } catch (Exception e1) {
+                    // Fallback: intentar con sendKeys
+                    getMobileElementByXPath("//android.widget.FrameLayout")
+                        .sendKeys("keycode_back");
+                }
+
+                Thread.sleep(1000);
+                Util.logger(this.getClass()).log(Level.INFO,
+                    "Vuelto usando keycode_back");
+                vueltoAGaleria = true;
+            } catch (Exception e) {
+                Util.logger(this.getClass()).log(Level.SEVERE,
+                    "Error con keycode_back: " + e.getMessage());
+            }
+        }
+
+        // Estrategia 3: Si nada funciona, tomar screenshot para debugging
+        if (!vueltoAGaleria) {
+            Util.logger(this.getClass()).log(Level.SEVERE,
+                "No se pudo volver a la galería");
+            Util.takeScreenShoot();
+            throw new RuntimeException("No se pudo volver a la galería de productos");
         }
     }
 
